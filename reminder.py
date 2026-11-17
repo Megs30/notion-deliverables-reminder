@@ -156,38 +156,37 @@ def check_deadlines():
 
     sections = [
         f"<b>{date_label}</b>",
-        "<b>Your daily rundown ✦</b>",
-        "Here's what's on your radar.",
+        "<b>daily rundown ✦</b>",
     ]
 
     if tomorrow:
         sections.append(
-            "<b>◌ DUE TOMORROW</b>\n"
+            "<b>‣ due tomorrow:</b>\n"
             + "\n".join(tomorrow)
         )
 
     if due_today:
         sections.append(
-            "<b>◉ DUE TODAY</b>\n"
+            "<b>‣ due today:</b>\n"
             + "\n".join(due_today)
         )
 
     if overdue:
         sections.append(
-            "<b>✳ OVERDUE</b>\n"
+            "<b>‣ overdue:</b>\n"
             + "\n".join(overdue)
         )
 
     if tomorrow or due_today or overdue:
         sections.append(
-            "<i>One thing at a time. You've got this.</i>"
+            "<i>you got this!</i>"
         )
 
         message = "\n\n".join(sections)
         send_telegram(message)
-        print("Reminder sent successfully!")
+        print("reminder sent successfully!")
     else:
-        print("No upcoming or overdue assignments.")
+        print("no upcoming or overdue assignments.")
 
 
 if __name__ == "__main__":
