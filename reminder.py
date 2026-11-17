@@ -159,16 +159,16 @@ def check_deadlines():
         f"<b>{date_label} · daily rundown ✦</b>"
     ]
 
-    if tomorrow:
-        sections.append(
-            "<b>▸ due tomorrow</b>\n"
-            + "\n".join(tomorrow)
-        )
-
     if due_today:
         sections.append(
             "<b>▸ due today</b>\n"
             + "\n".join(due_today)
+        )
+    
+    if tomorrow:
+        sections.append(
+            "<b>▸ due tomorrow</b>\n"
+            + "\n".join(tomorrow)
         )
 
     if overdue:
