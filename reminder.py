@@ -1,63 +1,179 @@
 
 import os
 import requests
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 NOTION_TOKEN = os.environ["NOTION_TOKEN"]
-NOTION_DATABASE_ID = os.environ["NOTION_DATABASE_ID"]
+DATABASE_ID = os.environ["NOTION_DATABASE_ID"]
+TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-HEADERS = {
+NOTION_HEADERS = {
     "Authorization": f"Bearer {NOTION_TOKEN}",
     "Notion-Version": "2022-06-28",
+    "Content-Type": "application/json",
 }
+
+TIMEZONE = ZoneInfo("America/Toronto")
+
 
 def get_assignments():
     url = (
-        "https://api.notion.com/v1/databases/"
-        f"{NOTION_DATABASE_ID}/query"
+        f"https://api.notion.com/v1/databases/"
+        f"{DATABASE_ID}/query"
     )
+
     assignments = []
     payload = {"page_size": 100}
 
     while True:
         response = requests.post(
-            url, headers=HEADERS, json=payload, timeout=30
+            url,
+            headers=NOTION_HEADERS,
+            json=payload,
+            timeout=30,
         )
         response.raise_for_status()
         data = response.json()
+
         assignments.extend(data["results"])
 
-        if not data["has_more"]:
+        if not data.get("has_more"):
             break
+
         payload["start_cursor"] = data["next_cursor"]
 
     return assignments
 
+
+def get_title(properties):
+    for property_data in properties.values():
+        if property_data.get("type") == "title":
+            parts = property_data.get("title", [])
+            return "".join(
+                part.get("plain_text", "")
+                for part in parts
+            ) or "Untitled assignment"
+
+    return "Untitled assignment"
+
+
+def is_completed(properties):
+    status = properties.get("Submission Status", {})
+    kind = status.get("type")
+
+    if kind == "checkbox":
+        return status.get("checkbox", False)
+
+    if kind in ("status", "select"):
+        value = status.get(kind) or {}
+        name = value.get("name", "").strip().lower()
+
+        return name in {
+            "done",
+            "complete",
+            "completed",
+            "submitted",
+            "turned in",
+            "finished",
+        }
+
+    return False
+
+
+def send_telegram(message):
+    url = (
+        f"https://api.telegram.org/bot"
+        f"{TELEGRAM_TOKEN}/sendMessage"
+    )
+
+    response = requests.post(
+        url,
+        json={
+            "chat_id": CHAT_ID,
+            "text": message,
+        },
+        timeout=30,
+    )
+
+    response.raise_for_status()
+
+    result = response.json()
+    if not result.get("ok"):
+        raise RuntimeError(result)
+
+
 def check_deadlines():
-    today = datetime.now(
-        ZoneInfo("America/Toronto")
-    ).date()
+    today = datetime.now(TIMEZONE).date()
+
+    tomorrow = []
+    due_today = []
+    overdue = []
 
     for assignment in get_assignments():
         properties = assignment["properties"]
-        due = properties.get("Due Date", {}).get("date")
 
-        if not due:
+        if is_completed(properties):
             continue
 
-        due_date = datetime.fromisoformat(
-            due["start"].replace("Z", "+00:00")
+        due_property = properties.get("Due Date", {})
+        due = due_property.get("date")
+
+        if not due or not due.get("start"):
+            continue
+
+        # Use the calendar date rather than rounding
+        # the remaining hours.
+        due_date = datetime.strptime(
+            due["start"][:10], "%Y-%m-%d"
         ).date()
 
         days_left = (due_date - today).days
+        name = get_title(properties)
+        link = assignment.get("url", "")
+
+        item = f"- {name}"
+        if link:
+            item += f"\n  {link}"
 
         if days_left == 1:
-            print("Due tomorrow:", assignment["id"])
+            tomorrow.append(item)
         elif days_left == 0:
-            print("Due today:", assignment["id"])
+            due_today.append(item)
         elif days_left < 0:
-            print("Overdue:", assignment["id"])
+            overdue.append(
+                f"{item}\n  {abs(days_left)} day(s) overdue"
+            )
+
+    sections = []
+
+    if tomorrow:
+        sections.append(
+            "🟡 DUE TOMORROW\n" + "\n".join(tomorrow)
+        )
+
+    if due_today:
+        sections.append(
+            "🔴 DUE TODAY\n" + "\n".join(due_today)
+        )
+
+    if overdue:
+        sections.append(
+            "🚨 OVERDUE\n" + "\n".join(overdue)
+        )
+
+    if sections:
+        message = (
+            "📚 Your Deliverables Reminder\n\n"
+            + "\n\n".join(sections)
+        )
+        send_telegram(message)
+        print("Reminder sent successfully!")
+    else:
+        print("No upcoming or overdue assignments.")
+
 
 if __name__ == "__main__":
     check_deadlines()
+
