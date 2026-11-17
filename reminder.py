@@ -93,13 +93,15 @@ def send_telegram(message):
         json={
             "chat_id": CHAT_ID,
             "text": message,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
         },
         timeout=30,
     )
 
     response.raise_for_status()
-
     result = response.json()
+
     if not result.get("ok"):
         raise RuntimeError(result)
 
