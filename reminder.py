@@ -119,57 +119,71 @@ def check_deadlines():
         if is_completed(properties):
             continue
 
-        due_property = properties.get("Due Date", {})
-        due = due_property.get("date")
+        due = properties.get("Due Date", {}).get("date")
 
         if not due or not due.get("start"):
             continue
 
-        # Use the calendar date rather than rounding
-        # the remaining hours.
         due_date = datetime.strptime(
             due["start"][:10], "%Y-%m-%d"
         ).date()
 
         days_left = (due_date - today).days
-        name = get_title(properties)
-        link = assignment.get("url", "")
 
-        item = f"- {name}"
+        name = escape(get_title(properties))
+        link = escape(
+            assignment.get("url", ""),
+            quote=True
+        )
+
+        # Make the assignment name clickable
         if link:
-            item += f"\n  {link}"
+            item = f'<a href="{link}">{name}</a>'
+        else:
+            item = name
 
         if days_left == 1:
-            tomorrow.append(item)
+            tomorrow.append(f"  • {item}")
         elif days_left == 0:
-            due_today.append(item)
+            due_today.append(f"  • {item}")
         elif days_left < 0:
             overdue.append(
-                f"{item}\n  {abs(days_left)} day(s) overdue"
+                f"  • {item} "
+                f"<i>({abs(days_left)}d late)</i>"
             )
 
-    sections = []
+    date_label = today.strftime("%A, %B %d").upper()
+
+    sections = [
+        f"<b>{date_label}</b>",
+        "<b>Your daily rundown ✦</b>",
+        "Here's what's on your radar.",
+    ]
 
     if tomorrow:
         sections.append(
-            "🟡 DUE TOMORROW\n" + "\n".join(tomorrow)
+            "<b>◌ DUE TOMORROW</b>\n"
+            + "\n".join(tomorrow)
         )
 
     if due_today:
         sections.append(
-            "🔴 DUE TODAY\n" + "\n".join(due_today)
+            "<b>◉ DUE TODAY</b>\n"
+            + "\n".join(due_today)
         )
 
     if overdue:
         sections.append(
-            "🚨 OVERDUE\n" + "\n".join(overdue)
+            "<b>✳ OVERDUE</b>\n"
+            + "\n".join(overdue)
         )
 
-    if sections:
-        message = (
-            "📚 Your Deliverables Reminder\n\n"
-            + "\n\n".join(sections)
+    if tomorrow or due_today or overdue:
+        sections.append(
+            "<i>One thing at a time. You've got this.</i>"
         )
+
+        message = "\n\n".join(sections)
         send_telegram(message)
         print("Reminder sent successfully!")
     else:
