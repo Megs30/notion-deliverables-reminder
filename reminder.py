@@ -152,37 +152,34 @@ def check_deadlines():
                 f"<i>({abs(days_left)}d late)</i>"
             )
 
-    date_label = today.strftime("%A, %B %d").upper()
+    
+    date_label = today.strftime("%a, %b %d").upper()
 
     sections = [
-        f"<b>{date_label}</b>",
-        "<b>daily rundown ✦</b>",
+        f"<b>{date_label} · daily rundown ✦</b>"
     ]
 
     if tomorrow:
         sections.append(
-            "<b>‣ due tomorrow:</b>\n"
+            "<b>▸ due tomorrow</b>\n"
             + "\n".join(tomorrow)
         )
 
     if due_today:
         sections.append(
-            "<b>‣ due today:</b>\n"
+            "<b>▸ due today</b>\n"
             + "\n".join(due_today)
         )
 
     if overdue:
         sections.append(
-            "<b>‣ overdue:</b>\n"
+            "<b>▸ overdue</b>\n"
             + "\n".join(overdue)
         )
 
     if tomorrow or due_today or overdue:
-        sections.append(
-            "<i>you got this!</i>"
-        )
+        message = "\n".join(sections)
 
-        message = "\n\n".join(sections)
         send_telegram(message)
         print("reminder sent successfully!")
     else:
