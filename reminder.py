@@ -1,4 +1,4 @@
-
+from html import escape
 import os
 import requests
 from datetime import datetime
